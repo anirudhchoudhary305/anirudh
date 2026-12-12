@@ -1076,8 +1076,9 @@
       /* Profile photograph */
 
       .profile-photo {
-        width: 250px;
-        height: 264px;
+        width: min(280px, 100%);
+        aspect-ratio: 7 / 8;
+        height: auto;
         margin: 0 0 22px;
         position: relative;
       }
@@ -1123,9 +1124,14 @@
         }
 
         .profile-photo {
-          width: 86px;
-          height: 94px;
+          width: min(260px, 100%);
           margin-bottom: 14px;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .profile-photo {
+          width: min(260px, 100%);
         }
       }
 
@@ -1151,7 +1157,12 @@
             <span class="mark" aria-hidden="true">§</span>
           </div>
           <div class="profile-photo">
-            <img src="photo.png" alt="Anirudh Choudhary" width="250" height="264">
+            <img
+              src="photo.png"
+              alt="Anirudh Choudhary"
+              width="280"
+              height="320"
+            >
           </div>
           <h1>Anirudh<span>Choudhary</span></h1>
           <p class="degree">BSc. LLB (Data Science) <br>National Law University Meghalaya</p>
@@ -1589,7 +1600,8 @@
       </main>
     </div>
     <script>
-      const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+      const $ = s => document.querySelector(s);
+      const $$ = s => Array.from(document.querySelectorAll(s));
       $('#year').textContent = new Date().getFullYear();
       const data = {
           core: [
@@ -1614,7 +1626,6 @@
               v.setAttribute('aria-pressed', String(v === n));
           });
           const d = data[n.dataset.node];
-          $('#node-label').textContent = 'SELECTED / ' + d[0];
           $('#node-title').textContent = d[1];
           $('#node-desc').textContent = d[2];
       }
@@ -1634,30 +1645,15 @@
           });
           let count = 0;
           $$('.record').forEach(r => {
-              r.hidden = b.dataset.filter !== 'all' && !r.dataset.category.split(' ').includes(b.dataset.filter);
+              r.hidden = b.dataset.filter !== 'all'
+                  && !r.dataset.category.split(' ').includes(b.dataset.filter);
               if (!r.hidden)
                   count++;
           });
           $('#count').textContent = count + ' RECORDS';
       }));
-      function allocate() {
-          let total = +$('#seats').value;
-          $('#seats-out').textContent = total;
-          const weights = [.5, .3, .2],
-              q = weights.map(w => w * total),
-              a = q.map(Math.floor),
-              order = q.map((v, i) => ({ i, r: v - a[i] }))
-                  .sort((x, y) => y.r - x.r || x.i - y.i);
-          const rem = total - a.reduce((x, y) => x + y, 0);
-          for (let i = 0; i < rem; i++)
-              a[order[i].i]++;
-          $('#bars').innerHTML = a.map((v, i) => `<div class="barrow">` +
-              `<span>Region ${'ABC'[i]}</span>` +
-              `<div class="bar"><i style="width:${v / total * 100}%"></i></div>` +
-              `<span>${v}</span></div>`).join('');
-      }
-      $('#seats').addEventListener('input', allocate);
-      allocate();
+      // The simulator is no longer part of this page.
+      // Do not initialise controls that have been removed.
       const sections = $$('main section[id]'), nav = $$('nav a');
       let scrollPending = false;
       function syncNav() {
@@ -1685,226 +1681,255 @@
           }
       }, { passive: true });
       syncNav();
-      // Pointer field: a local constellation, a smooth directional wake and a quiet cursor halo.
-      const canvas = $('#reflection'),
-          ctx = canvas.getContext('2d'),
-          reduce = matchMedia('(prefers-reduced-motion: reduce)'),
-          coarse = matchMedia('(pointer: coarse)');
-      let enabled = !reduce.matches && !coarse.matches,
-          w = 0, h = 0, dpr = 1,
-          tx = 0, ty = 0, x = 0, y = 0,
-          opacity = 0, target = 0, focus = 0, focusTarget = 0,
-          frame = 0, last = 0, trail = [], inside = false,
-          initialized = false, particles = [], lastSample = 0;
-      const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-      function resize() {
-          w = innerWidth;
-          h = innerHeight;
-          dpr = Math.min(devicePixelRatio || 1, 2);
-          canvas.width = Math.round(w * dpr);
-          canvas.height = Math.round(h * dpr);
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          if (!initialized) {
-              tx = x = w * .5;
-              ty = y = h * .5;
-              initialized = true;
-          }
-          trail = [];
-          particles = [];
-          const spacing = 65;
-          for (let row = -1; row <= Math.ceil(h / spacing); row++)
-              for (let col = -1; col <= Math.ceil(w / spacing); col++) {
-                  const seed = (row + 17) * 137 + (col + 19) * 83;
-                  const jitter = Math.sin(seed * 12.9898) * 43758.5453;
-                  const j = jitter - Math.floor(jitter);
-                  const jitter2 = Math.sin(seed * 7.213) * 13758.5453;
-                  const k = jitter2 - Math.floor(jitter2);
-                  particles.push({ x: col * spacing + (j - .5) * 35, y: row * spacing + (k - .5) * 35, phase: j * 6.28 });
-              }
-          if (enabled)
-              request();
-      }
-      function glow(cx, cy, r, rgb, a) {
-          if (a < .001)
-              return;
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-          g.addColorStop(0, `rgba(${rgb},${a})`);
-          g.addColorStop(.35, `rgba(${rgb},${a * .43})`);
-          g.addColorStop(1, `rgba(${rgb},0)`);
-          ctx.fillStyle = g;
-          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-      }
-      function draw(now) {
-          frame = 0;
-          const dt = last ? Math.min(50, now - last) : 16;
-          last = now;
-          ctx.clearRect(0, 0, w, h);
-          if (!enabled)
-              return;
-          const ox = x, oy = y;
-          x += (tx - x) * (1 - Math.exp(-dt / 55));
-          y += (ty - y) * (1 - Math.exp(-dt / 55));
-          opacity += (target - opacity) * (1 - Math.exp(-dt / 110));
-          focus += (focusTarget - focus) * (1 - Math.exp(-dt / 120));
-          const speed = Math.hypot(x - ox, y - oy);
-          if (inside && speed > 1.2 && now - lastSample > 17) {
-              trail.push({ x, y, t: now, a: focus });
-              lastSample = now;
-              if (trail.length > 32)
-                  trail.shift();
-          }
-          trail = trail.filter(p => now - p.t < 650);
-          if (opacity > .003 || trail.length) {
-              const a = opacity, blank = focus, amp = a * (.24 + .76 * blank), radius = Math.min(205, Math.max(145, w * .15));
-              ctx.save();
-              ctx.globalCompositeOperation = 'screen';
-              // A restrained, layered light pool; most visible outside text and controls.
-              glow(x, y, 225, '39,114,145', .15 * amp);
-              glow(x, y, 125, '70,173,157', .11 * amp);
-              glow(x + 42, y - 32, 190, '63,88,165', .075 * amp);
-              // A continuous fading wake that follows the direction of travel rather than sweeping the screen.
-              for (let i = 1; i < trail.length; i++) {
-                  const p = trail[i], q = trail[i - 1],
-                      life = clamp(1 - (now - p.t) / 650, 0, 1),
-                      strength = (.12 + .88 * p.a) * life * life * a;
-                  if (Math.hypot(p.x - q.x, p.y - q.y) > 100)
-                      continue;
-                  ctx.lineCap = 'round';
-                  ctx.strokeStyle = `rgba(94,202,187,${.095 * strength})`;
-                  ctx.lineWidth = 10 * life;
-                  ctx.beginPath();
-                  ctx.moveTo(q.x, q.y);
-                  ctx.lineTo(p.x, p.y);
-                  ctx.stroke();
-                  ctx.lineWidth = 1.25;
-                  ctx.strokeStyle = `rgba(146,223,232,${.44 * strength})`;
-                  ctx.stroke();
-              }
-              // Nearby data points gently bend toward the pointer, with a few local connections.
-              const nearby = [];
-              for (const p of particles) {
-                  const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
-                  if (d >= radius)
-                      continue;
-                  const f = 1 - d / radius;
-                  const pull = f * f * 16 * blank;
-                  nearby.push({ x: p.x + dx / (d || 1) * pull, y: p.y + dy / (d || 1) * pull, f });
-              }
-              for (let i = 0; i < nearby.length; i++) {
-                  const p = nearby[i];
-                  for (let j = i + 1; j < nearby.length; j++) {
-                      const q = nearby[j], d = Math.hypot(p.x - q.x, p.y - q.y);
-                      if (d > 78)
-                          continue;
-                      const strength = Math.min(p.f, q.f) * (1 - d / 90) * amp;
-                      ctx.strokeStyle = `rgba(110,186,203,${strength * .36})`;
-                      ctx.lineWidth = .8;
-                      ctx.beginPath();
-                      ctx.moveTo(p.x, p.y);
-                      ctx.lineTo(q.x, q.y);
-                      ctx.stroke();
-                  }
-                  const r = 1 + p.f * 1.7;
-                  ctx.fillStyle = `rgba(141,224,212,${amp * p.f * .76})`;
-                  ctx.beginPath();
-                  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-                  ctx.fill();
-              }
-              // Small precise halo around the actual pointer, only in blank areas. Native cursor stays visible.
-              if (blank > .02) {
-                  const halo = a * blank;
-                  ctx.strokeStyle = `rgba(132,229,209,${halo * .4})`;
-                  ctx.lineWidth = .8;
-                  ctx.beginPath();
-                  ctx.arc(tx, ty, 15, 0, Math.PI * 2);
-                  ctx.stroke();
-                  ctx.strokeStyle = `rgba(147,185,237,${halo * .28})`;
-                  ctx.beginPath();
-                  ctx.arc(x, y, 25, 0, Math.PI * 2);
-                  ctx.stroke();
-              }
-              ctx.restore();
-          }
-          if (Math.abs(x - tx) + Math.abs(y - ty) > .3
-              || Math.abs(opacity - target) > .003
-              || Math.abs(focus - focusTarget) > .003
-              || trail.length)
-              request();
-          else
-              last = 0;
-      }
-      function request() {
-          if (!frame)
-              frame = requestAnimationFrame(draw);
-      }
-      function isBlank(el) {
-          return !(el instanceof Element) || !el.closest(
-              "a,button,input,summary,[role=\"button\"],.mapping,.project,.contactlinks,h1,h2,h3,p,li," +
-              ".tag,.micro,.record-date,.record-index,.record-tag,.state,.profile-bottom,.degree," +
-              ".links,.section-head,.footer,.profile-photo"
-          );
-      }
-      function toggle() {
-          const b = $('#effects');
-          b.textContent = 'Cursor light: ' + (enabled ? 'on' : 'off');
-          b.setAttribute('aria-pressed', String(enabled));
-          if (!enabled) {
-              if (frame)
-                  cancelAnimationFrame(frame);
-              frame = 0;
-              ctx.clearRect(0, 0, w, h);
-              target = opacity = 0;
-              trail = [];
-              last = 0;
-          }
-          else {
-              target = inside ? 1 : 0;
-              request();
-          }
-      }
-      $('#effects').addEventListener('click', () => {
-          enabled = !enabled;
-          toggle();
-      });
-      addEventListener('pointermove', e => {
-          if (e.pointerType === 'touch')
-              return;
-          inside = true;
-          tx = e.clientX;
-          ty = e.clientY;
-          focusTarget = isBlank(e.target) ? 1 : 0;
-          if (enabled) {
-              target = 1;
-              request();
-          }
-      }, { passive: true });
-      addEventListener('scroll', () => {
-          if (inside && enabled) {
-              focusTarget = isBlank(document.elementFromPoint(tx, ty)) ? 1 : 0;
-              request();
-          }
-      }, { passive: true });
-      document.documentElement.addEventListener('pointerleave', () => {
-          inside = false;
-          target = 0;
-          focusTarget = 0;
-          request();
-      });
-      addEventListener('blur', () => {
-          inside = false;
-          target = 0;
-          focusTarget = 0;
-          request();
-      });
-      reduce.addEventListener('change', e => {
-          if (e.matches) {
-              enabled = false;
-              toggle();
-          }
-      });
-      addEventListener('resize', resize);
-      resize();
-      toggle();
+    </script>
+    <script>
+      // Cursor field: an independent animation, so unrelated UI errors
+      // cannot stop the background effects.
+      (() => {
+        const $ = selector => document.querySelector(selector);
+        // A local constellation, directional wake and quiet cursor halo.
+        const canvas = $('#reflection');
+        const button = $('#effects');
+        const ctx = canvas && canvas.getContext('2d');
+        if (!ctx || !button) {
+            if (button) {
+                button.textContent = 'Cursor light: unavailable';
+                button.disabled = true;
+                button.setAttribute('aria-pressed', 'false');
+            }
+            return;
+        }
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+        const fine = matchMedia('(any-pointer: fine)');
+        let enabled = !reduce.matches && fine.matches,
+            w = 0, h = 0, dpr = 1,
+            tx = 0, ty = 0, x = 0, y = 0,
+            opacity = 0, target = 0, focus = 0, focusTarget = 0,
+            frame = 0, last = 0, trail = [], inside = false,
+            initialized = false, particles = [], lastSample = 0;
+        const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+        function resize() {
+            w = innerWidth;
+            h = innerHeight;
+            dpr = Math.min(devicePixelRatio || 1, 2);
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (!initialized) {
+                tx = x = w * .5;
+                ty = y = h * .5;
+                initialized = true;
+            }
+            trail = [];
+            particles = [];
+            const spacing = 54;
+            for (let row = -1; row <= Math.ceil(h / spacing); row++)
+                for (let col = -1; col <= Math.ceil(w / spacing); col++) {
+                    const seed = (row + 17) * 137 + (col + 19) * 83;
+                    const jitter = Math.sin(seed * 12.9898) * 43758.5453;
+                    const j = jitter - Math.floor(jitter);
+                    const jitter2 = Math.sin(seed * 7.213) * 13758.5453;
+                    const k = jitter2 - Math.floor(jitter2);
+                    particles.push({
+                        x: col * spacing + (j - .5) * 35,
+                        y: row * spacing + (k - .5) * 35,
+                        phase: j * 6.28
+                    });
+                }
+            if (enabled)
+                request();
+        }
+        function glow(cx, cy, r, rgb, a) {
+            if (a < .001)
+                return;
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            g.addColorStop(0, `rgba(${rgb},${a})`);
+            g.addColorStop(.35, `rgba(${rgb},${a * .43})`);
+            g.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+        function draw(now) {
+            frame = 0;
+            const dt = last ? Math.min(50, now - last) : 16;
+            last = now;
+            ctx.clearRect(0, 0, w, h);
+            if (!enabled)
+                return;
+            const ox = x, oy = y;
+            x += (tx - x) * (1 - Math.exp(-dt / 55));
+            y += (ty - y) * (1 - Math.exp(-dt / 55));
+            opacity += (target - opacity) * (1 - Math.exp(-dt / 110));
+            focus += (focusTarget - focus) * (1 - Math.exp(-dt / 120));
+            const speed = Math.hypot(x - ox, y - oy);
+            if (inside && speed > 1.2 && now - lastSample > 17) {
+                trail.push({ x, y, t: now, a: focus });
+                lastSample = now;
+                if (trail.length > 32)
+                    trail.shift();
+            }
+            trail = trail.filter(p => now - p.t < 850);
+            if (opacity > .003 || trail.length) {
+                const a = opacity;
+                const blank = focus;
+                const amp = a * (.18 + .82 * blank);
+                const radius = Math.min(250, Math.max(175, w * .19));
+                ctx.save();
+                ctx.globalCompositeOperation = 'screen';
+                // A restrained, layered light pool; most visible outside text and controls.
+                glow(x, y, 290, '48,125,165', .34 * amp);
+                glow(x, y, 155, '70,173,157', .25 * amp);
+                glow(x + 42, y - 32, 230, '63,88,165', .14 * amp);
+                // A continuous fading wake that follows the direction of travel rather than sweeping the screen.
+                for (let i = 1; i < trail.length; i++) {
+                    const p = trail[i], q = trail[i - 1],
+                        life = clamp(1 - (now - p.t) / 850, 0, 1),
+                        strength = (.12 + .88 * p.a) * life * life * a;
+                    if (Math.hypot(p.x - q.x, p.y - q.y) > 100)
+                        continue;
+                    ctx.lineCap = 'round';
+                    ctx.strokeStyle = `rgba(94,202,187,${.22 * strength})`;
+                    ctx.lineWidth = 15 * life;
+                    ctx.beginPath();
+                    ctx.moveTo(q.x, q.y);
+                    ctx.lineTo(p.x, p.y);
+                    ctx.stroke();
+                    ctx.lineWidth = 1.7;
+                    ctx.strokeStyle = `rgba(146,223,232,${.76 * strength})`;
+                    ctx.stroke();
+                }
+                // Nearby data points gently bend toward the pointer, with a few local connections.
+                const nearby = [];
+                for (const p of particles) {
+                    const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+                    if (d >= radius)
+                        continue;
+                    const f = 1 - d / radius;
+                    const pull = f * f * 28 * blank;
+                    nearby.push({
+                        x: p.x + dx / (d || 1) * pull,
+                        y: p.y + dy / (d || 1) * pull,
+                        f
+                    });
+                }
+                for (let i = 0; i < nearby.length; i++) {
+                    const p = nearby[i];
+                    for (let j = i + 1; j < nearby.length; j++) {
+                        const q = nearby[j], d = Math.hypot(p.x - q.x, p.y - q.y);
+                        if (d > 82)
+                            continue;
+                        const strength = Math.min(p.f, q.f) * (1 - d / 90) * amp;
+                        ctx.strokeStyle = `rgba(110,186,203,${strength * .65})`;
+                        ctx.lineWidth = .8;
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(q.x, q.y);
+                        ctx.stroke();
+                    }
+                    const r = 1 + p.f * 1.7;
+                    ctx.fillStyle = `rgba(141,224,212,${amp * p.f * .95})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                // Small precise halo around the actual pointer, only in blank areas. Native cursor stays visible.
+                if (blank > .02) {
+                    const halo = a * blank;
+                    ctx.strokeStyle = `rgba(132,229,209,${halo * .7})`;
+                    ctx.lineWidth = .8;
+                    ctx.beginPath();
+                    ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.strokeStyle = `rgba(147,185,237,${halo * .48})`;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 25, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+            if (Math.abs(x - tx) + Math.abs(y - ty) > .3
+                || Math.abs(opacity - target) > .003
+                || Math.abs(focus - focusTarget) > .003
+                || trail.length) {
+                request();
+            } else {
+                if (!inside) ctx.clearRect(0, 0, w, h);
+                last = 0;
+            }
+        }
+        function request() {
+            if (!frame)
+                frame = requestAnimationFrame(draw);
+        }
+        function isBlank(el) {
+            return !(el instanceof Element) || !el.closest(
+                "a,button,input,summary,[role=\"button\"],.mapping,.project,.contactlinks,h1,h2,h3,p,li," +
+                ".tag,.micro,.record-date,.record-index,.record-tag,.state,.profile-bottom,.degree," +
+                ".links,.section-head,.footer,.profile-photo"
+            );
+        }
+        function toggle() {
+            const b = button;
+            b.textContent = 'Cursor light: ' + (enabled ? 'on' : 'off');
+            b.setAttribute('aria-pressed', String(enabled));
+            if (!enabled) {
+                if (frame)
+                    cancelAnimationFrame(frame);
+                frame = 0;
+                ctx.clearRect(0, 0, w, h);
+                target = opacity = 0;
+                trail = [];
+                last = 0;
+            }
+            else {
+                target = inside ? 1 : 0;
+                request();
+            }
+        }
+        button.addEventListener('click', () => {
+            enabled = !enabled;
+            toggle();
+        });
+        addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch')
+                return;
+            inside = true;
+            tx = e.clientX;
+            ty = e.clientY;
+            focusTarget = isBlank(e.target) ? 1 : 0;
+            if (enabled) {
+                target = 1;
+                request();
+            }
+        }, { passive: true });
+        addEventListener('scroll', () => {
+            if (inside && enabled) {
+                focusTarget = isBlank(document.elementFromPoint(tx, ty)) ? 1 : 0;
+                request();
+            }
+        }, { passive: true });
+        document.documentElement.addEventListener('pointerleave', () => {
+            inside = false;
+            target = 0;
+            focusTarget = 0;
+            request();
+        });
+        addEventListener('blur', () => {
+            inside = false;
+            target = 0;
+            focusTarget = 0;
+            request();
+        });
+        reduce.addEventListener('change', e => {
+            if (e.matches) {
+                enabled = false;
+                toggle();
+            }
+        });
+        addEventListener('resize', resize);
+        resize();
+        toggle();
+      })();
     </script>
   </body>
 </html>
